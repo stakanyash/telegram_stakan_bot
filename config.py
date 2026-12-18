@@ -2,6 +2,7 @@ import logging
 import os
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -22,7 +23,6 @@ DESTINATION_CHAT_ID = os.getenv("DESTINATION_CHAT_ID")
 if DESTINATION_CHAT_ID is not None:
     DESTINATION_CHAT_ID = DESTINATION_CHAT_ID.strip()
 ALLOWED_USER_IDS = _parse_id_list(os.getenv("ALLOWED_USER_IDS"))
-
 ALLOWED_CHAT_IDS = _parse_id_list(os.getenv("ALLOWED_CHAT_IDS"))
 FORWARD_DB_PATH = os.getenv("FORWARD_DB_PATH", "forwarding_state.db")
 if FORWARD_DB_PATH is not None:
@@ -30,6 +30,7 @@ if FORWARD_DB_PATH is not None:
 LOG_FILE = os.getenv("LOG_FILE", "bot.log")
 if LOG_FILE is not None:
     LOG_FILE = LOG_FILE.strip()
+TELEGRAM_PROXY_URL = os.getenv("TELEGRAM_PROXY_URL", "").strip()
 
 TOKEN_PATTERN = re.compile(r"^\d+:[A-Za-z0-9_-]{20,}$")
 USER_ID_PATTERN = re.compile(r"^[1-9]\d*$")
@@ -43,6 +44,29 @@ def _numeric_chat_id(value):
         return int(str(value).strip())
     except (TypeError, ValueError):
         return None
+
+def _proxy_url_validation_error(proxy_url):
+    url_text = str(proxy_url).strip() if proxy_url is not None else ""
+    if not url_text:
+        return None
+
+    try:
+        parsed = urlsplit(url_text)
+    except ValueError as exc:
+        return f"TELEGRAM_PROXY_URL: invalid URL: {exc}"
+    if parsed.scheme not in ("http", "https"):
+        return (
+            "TELEGRAM_PROXY_URL: expected an http:// or https:// proxy URL"
+        )
+    if not parsed.hostname:
+        return "TELEGRAM_PROXY_URL: proxy host is required"
+    try:
+        port = parsed.port
+    except ValueError:
+        return "TELEGRAM_PROXY_URL: invalid proxy port"
+    if port is not None and not 1 <= port <= 65535:
+        return "TELEGRAM_PROXY_URL: proxy port is out of range"
+    return None
 
 def _path_validation_error(path_value, variable_name, allow_memory=False):
     path_text = str(path_value).strip() if path_value is not None else ""
@@ -147,6 +171,10 @@ def validate_configuration():
     log_error = _path_validation_error(LOG_FILE, "LOG_FILE")
     if log_error:
         errors.append(log_error)
+
+    proxy_error = _proxy_url_validation_error(TELEGRAM_PROXY_URL)
+    if proxy_error:
+        errors.append(proxy_error)
 
     errors.extend(RUNTIME_CONFIG_ERRORS)
     return list(dict.fromkeys(errors))

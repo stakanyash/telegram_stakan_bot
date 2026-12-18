@@ -1,21 +1,27 @@
-FROM python:3.13-slim
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    FORWARD_DB_PATH=/data/forwarding_state.db \
+    LOG_FILE=/data/bot.log
 
 WORKDIR /app
 
-COPY requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt ./
+RUN pip install -r requirements.txt
 
-COPY . .
+COPY main.py config.py diagnostics.py logging_config.py ./
+COPY handlers ./handlers
+COPY forwarding ./forwarding
 
-RUN mkdir -p /data /logs \
-    && groupadd --system --gid 10001 bot \
-    && useradd --system --uid 10001 --gid bot --home-dir /app --no-create-home bot \
-    && chown -R bot:bot /data /logs
+RUN addgroup --system bot \
+    && adduser --system --ingroup bot --home /app bot \
+    && mkdir -p /data \
+    && chown -R bot:bot /app /data
 
-USER 10001:10001
+USER bot
+VOLUME ["/data"]
 
 CMD ["python", "-u", "main.py"]

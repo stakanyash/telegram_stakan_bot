@@ -13,7 +13,6 @@ STATUS_FAILED = "failed"
 STATUS_UNCERTAIN = "uncertain"
 
 class ForwardingStore:
-
     def __init__(self, path):
         self.path = path
         self._lock = threading.RLock()

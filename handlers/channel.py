@@ -31,7 +31,7 @@ def _has_captionable_media(message):
 def _is_message_not_modified(exc):
     return "message is not modified" in str(exc).lower()
 
-async def _edit_forwarded_copy(
+async def _edit_copied_message(
     telegram_bot,
     source_message,
     destination_chat_id,
@@ -48,7 +48,7 @@ async def _edit_forwarded_copy(
             return "text_updated"
         except RetryAfter as exc:
             logger.warning(
-                "Telegram rate limit while editing forwarded message %s in %s: "
+                "Telegram rate limit while editing copied message %s in %s: "
                 "retry after %.1f s; edit was not retried",
                 destination_message_id,
                 destination_chat_id,
@@ -58,13 +58,13 @@ async def _edit_forwarded_copy(
         except BadRequest as exc:
             if _is_message_not_modified(exc):
                 logger.info(
-                    "Forwarded message %s in %s is already up to date",
+                    "Copied message %s in %s is already up to date",
                     destination_message_id,
                     destination_chat_id,
                 )
                 return "unchanged"
             logger.warning(
-                "Could not edit forwarded text %s in %s: %s",
+                "Could not edit copied text %s in %s: %s",
                 destination_message_id,
                 destination_chat_id,
                 exc,
@@ -73,7 +73,7 @@ async def _edit_forwarded_copy(
             return "failed"
         except TelegramError as exc:
             logger.warning(
-                "Telegram API error while editing forwarded text %s in %s: %s",
+                "Telegram API error while editing copied text %s in %s: %s",
                 destination_message_id,
                 destination_chat_id,
                 exc,
@@ -94,7 +94,7 @@ async def _edit_forwarded_copy(
             return "caption_updated"
         except RetryAfter as exc:
             logger.warning(
-                "Telegram rate limit while editing forwarded caption %s in %s: "
+                "Telegram rate limit while editing copied caption %s in %s: "
                 "retry after %.1f s; edit was not retried",
                 destination_message_id,
                 destination_chat_id,
@@ -104,13 +104,13 @@ async def _edit_forwarded_copy(
         except BadRequest as exc:
             if _is_message_not_modified(exc):
                 logger.info(
-                    "Forwarded message %s in %s is already up to date",
+                    "Copied message %s in %s is already up to date",
                     destination_message_id,
                     destination_chat_id,
                 )
                 return "unchanged"
             logger.warning(
-                "Could not edit forwarded caption %s in %s: %s",
+                "Could not edit copied caption %s in %s: %s",
                 destination_message_id,
                 destination_chat_id,
                 exc,
@@ -119,7 +119,7 @@ async def _edit_forwarded_copy(
             return "failed"
         except TelegramError as exc:
             logger.warning(
-                "Telegram API error while editing forwarded caption %s in %s: %s",
+                "Telegram API error while editing copied caption %s in %s: %s",
                 destination_message_id,
                 destination_chat_id,
                 exc,
@@ -149,14 +149,14 @@ async def edit_channel_post(update: Update, context) -> None:
     )
     if not copies:
         logger.warning(
-            "Edited source message %s from chat %s has no forwarded copy; skipping",
+            "Edited source message %s from chat %s has no copied message; skipping",
             source_message.message_id,
             source_chat_id,
         )
         return
 
     for copy in copies:
-        result = await _edit_forwarded_copy(
+        result = await _edit_copied_message(
             context.bot,
             source_message,
             copy["destination_chat_id"],
@@ -164,7 +164,7 @@ async def edit_channel_post(update: Update, context) -> None:
         )
         if result != "failed":
             logger.info(
-                "Synchronized edit for source message %s with forwarded message %s "
+                "Synchronized edit for source message %s with copied message %s "
                 "in %s (%s)",
                 source_message.message_id,
                 copy["destination_message_id"],
@@ -184,7 +184,7 @@ async def forward_message(update: Update, context) -> None:
     destination_chat_id = config._numeric_chat_id(config.DESTINATION_CHAT_ID)
     if destination_chat_id == source_chat_id:
         logger.error(
-            "Refusing to forward message %s: source and destination are the same chat",
+            "Refusing to copy message %s: source and destination are the same chat",
             update.channel_post.message_id,
         )
         return
@@ -197,14 +197,14 @@ async def forward_message(update: Update, context) -> None:
     )
     if accepted:
         logger.info(
-            "Queued message %s from %s for forwarding to %s",
+            "Queued message %s from %s for copying to %s",
             message_id,
             source_chat_id,
             config.DESTINATION_CHAT_ID,
         )
     elif reason == "queue_full":
         logger.error(
-            "Forwarding queue is full (limit %s pending messages); message %s "
+            "Copy queue is full (limit %s pending messages); message %s "
             "from %s was not queued",
             forwarding_store_module.MAX_PENDING_FORWARDS,
             message_id,
@@ -212,6 +212,6 @@ async def forward_message(update: Update, context) -> None:
         )
     else:
         logger.info(
-            "Skipping message %s: it is already queued or forwarded",
+            "Skipping message %s: it is already queued or copied",
             message_id,
         )
