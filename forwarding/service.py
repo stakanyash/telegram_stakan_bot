@@ -27,20 +27,19 @@ def _network_retry_delay(attempt):
 def _error_text(exc):
     return (str(exc) or exc.__class__.__name__)[:2000]
 
-async def _try_forward_once(
+async def _try_copy_once(
     telegram_bot, source_chat_id, destination_chat_id, message_id
 ):
     try:
-        sent_message = await telegram_bot.forward_message(
+        message_id_result = await telegram_bot.copy_message(
             chat_id=destination_chat_id,
             from_chat_id=source_chat_id,
             message_id=message_id,
         )
-        return "success", sent_message
+        return "success", message_id_result
     except RetryAfter as exc:
         return "retry_after", (_retry_after_seconds(exc), exc)
     except BadRequest as exc:
-
         return "permanent", exc
     except NetworkError as exc:
         return "ambiguous", exc
@@ -127,14 +126,13 @@ class ForwardingService:
     async def _process(self, row, now):
         message_id = row["source_message_id"]
         try:
-            outcome, value = await _try_forward_once(
+            outcome, value = await _try_copy_once(
                 self._bot,
                 row["source_chat_id"],
                 row["destination_chat_id"],
                 message_id,
             )
         except Exception as exc:
-
             outcome, value = "ambiguous", exc
 
         attempts = row["attempts"]
@@ -145,13 +143,13 @@ class ForwardingService:
             self.store.mark_forwarded(row["id"], destination_message_id, now)
             if row["ambiguous"]:
                 logger.warning(
-                    "Message %s was forwarded after an ambiguous earlier attempt; "
+                    "Message %s was copied after an ambiguous earlier attempt; "
                     "duplicate delivery is possible",
                     message_id,
                 )
             else:
                 logger.info(
-                    "Forwarded message %s from %s to %s",
+                    "Copied message %s from %s to %s",
                     message_id,
                     row["source_chat_id"],
                     destination,
@@ -180,7 +178,7 @@ class ForwardingService:
                     now,
                 )
                 logger.warning(
-                    "Telegram rate limit while forwarding message %s; retry "
+                    "Telegram rate limit while copying message %s; retry "
                     "scheduled in %.1f s (attempt %s/%s)",
                     message_id,
                     delay,
@@ -209,7 +207,7 @@ class ForwardingService:
                     ambiguous=True,
                 )
                 logger.warning(
-                    "Ambiguous Telegram API error while forwarding message %s: %s; "
+                    "Ambiguous Telegram API error while copying message %s: %s; "
                     "retry scheduled in %.1f s (attempt %s/%s)",
                     message_id,
                     exc,
@@ -225,7 +223,7 @@ class ForwardingService:
         else:
             self.store.mark_failed(row["id"], _error_text(exc), now)
         logger.error(
-            "Telegram rejected forwarding message %s permanently: %s",
+            "Telegram rejected copying message %s permanently: %s",
             message_id,
             exc,
         )

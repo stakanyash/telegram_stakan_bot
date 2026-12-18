@@ -1,0 +1,53 @@
+services:
+  tg-ws-proxy:
+    build:
+      context: ../tg-ws-proxy
+    restart: unless-stopped
+    environment:
+      TG_WS_PROXY_HOST: 0.0.0.0
+      TG_WS_PROXY_PORT: "1443"
+      TG_WS_PROXY_BOT_API_PORT: "8080"
+      TG_WS_PROXY_BOT_API_HOST: 0.0.0.0
+      TG_WS_PROXY_CF_WORKER: ${TG_WS_PROXY_CF_WORKER:?Set TG_WS_PROXY_CF_WORKER in .env}
+    # Internal access only.
+    networks:
+      backend: {}
+      egress:
+        gw_priority: 1
+    healthcheck:
+      test:
+        - CMD
+        - /opt/venv/bin/python
+        - -c
+        - import socket; socket.create_connection(('127.0.0.1', 8080), 3).close()
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TELEGRAM_PROXY_URL: http://tg-ws-proxy:8080
+      FORWARD_DB_PATH: /data/forwarding_state.db
+      LOG_FILE: /data/bot.log
+    volumes:
+      - bot_data:/data
+    depends_on:
+      tg-ws-proxy:
+        condition: service_healthy
+    # No direct internet access.
+    networks:
+      - backend
+
+networks:
+  # Private bot-proxy network.
+  backend:
+    internal: true
+  # Proxy internet access.
+  egress: {}
+
+volumes:
+  bot_data:

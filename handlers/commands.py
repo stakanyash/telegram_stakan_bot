@@ -90,7 +90,6 @@ async def raise_error(update: Update, context) -> None:
         user_id = str(_get_user(update).id)
         chat_id = str(_get_chat(update).id) if _get_chat(update) else None
         logger.info(f"Command /raiseerror received from allowed user {user_id} in chat {chat_id}")
-
         raise Exception("This is a test exception")
     else:
         _log_unauthorized("raiseerror", update)

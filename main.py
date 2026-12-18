@@ -34,9 +34,13 @@ def main() -> None:
     except ValueError as exc:
         logger.error("Configuration error: %s", exc)
         raise SystemExit(1)
+    builder = ApplicationBuilder().token(config.TOKEN)
+    if config.TELEGRAM_PROXY_URL:
+        logger.info("Using the configured Telegram Bot API proxy")
+        builder = builder.proxy(config.TELEGRAM_PROXY_URL)
+        builder = builder.get_updates_proxy(config.TELEGRAM_PROXY_URL)
     application = (
-        ApplicationBuilder()
-        .token(config.TOKEN)
+        builder
         .post_init(on_startup)
         .post_shutdown(on_shutdown)
         .build()

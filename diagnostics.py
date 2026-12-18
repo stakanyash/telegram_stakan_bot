@@ -34,7 +34,7 @@ def format_diagnostics_response(max_length=MAX_DIAGNOSTICS_MESSAGE_LENGTH):
         return "За сессию работы бота не было ошибок или предупреждений"
 
     header = f"Ошибок и предупреждений за сессию: {total}."
-
+    
     reserve = 120
     budget = max_length - len(header) - 1 - reserve
     selected = []
